@@ -1,0 +1,194 @@
+name: Build packages
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: "3.47.7"
+  NFPM_VERSION: "2.49.2"
+
+jobs:
+  verify:
+    name: Verify sources
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install metadata tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y appstream desktop-file-utils
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Initialize Flutter
+        run: flutter --version
+
+      - name: Enable Linux desktop
+        run: flutter config --enable-linux-desktop
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Check Dart formatting
+        run: dart format --output=none --set-exit-if-changed lib test
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test
+
+      - name: Validate desktop entry
+        run: desktop-file-validate packaging/com.terbian.terbian.desktop
+
+      - name: Validate AppStream metadata
+        run: appstreamcli validate --no-net packaging/com.terbian.terbian.metainfo.xml
+
+      - name: Check tag matches pubspec
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          VERSION="$(awk '/^version:[[:space:]]*/ {print $2; exit}' pubspec.yaml | cut -d+ -f1)"
+          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match pubspec version $VERSION." >&2
+            exit 1
+          fi
+
+  build:
+    name: ${{ matrix.runner_arch }} packages
+    needs: verify
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            runner_arch: x86_64
+            nfpm_arch: x86_64
+          - os: ubuntu-24.04-arm
+            runner_arch: aarch64
+            nfpm_arch: arm64
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev \
+            gettext-base rpm xz-utils
+
+      - name: Set up Flutter (x86_64)
+        if: matrix.runner_arch == 'x86_64'
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Set up Flutter (aarch64)
+        if: matrix.runner_arch == 'aarch64'
+        run: |
+          git clone --depth 1 --branch "$FLUTTER_VERSION" \
+            https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Initialize Flutter
+        run: flutter --version
+
+      - name: Enable Linux desktop
+        run: flutter config --enable-linux-desktop
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Build release bundle
+        run: flutter build linux --release
+
+      - name: Install nfpm
+        run: |
+          mkdir -p "$RUNNER_TEMP/nfpm"
+          curl -fsSL \
+            "https://github.com/goreleaser/nfpm/releases/download/v${NFPM_VERSION}/nfpm_${NFPM_VERSION}_Linux_${{ matrix.nfpm_arch }}.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP/nfpm" nfpm
+          echo "$RUNNER_TEMP/nfpm" >> "$GITHUB_PATH"
+
+      - name: Build .deb, .rpm and .tar.xz
+        run: ./tool/package.sh
+
+      - name: Inspect packages
+        run: |
+          for file in dist/*.deb; do
+            dpkg-deb --info "$file"
+            dpkg-deb -f "$file" Package Version Architecture
+          done
+          for file in dist/*.rpm; do
+            rpm -qip "$file"
+            rpm -qp --qf '%{NAME} %{VERSION}-%{RELEASE} %{ARCH} %{LICENSE}\n' "$file"
+          done
+          tar -tJf dist/*.tar.xz | head -20
+          tar -tJf dist/*.tar.xz | grep -x 'terbian/LICENSE'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: terbian-${{ matrix.runner_arch }}
+          path: |
+            dist/*.deb
+            dist/*.rpm
+            dist/*.tar.xz
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Publish release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate checksums
+        run: |
+          ls -lh dist
+          cd dist
+          sha256sum *.deb *.rpm *.tar.xz > SHA256SUMS
+
+      - name: Create or update GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" \
+              dist/*.deb dist/*.rpm dist/*.tar.xz dist/SHA256SUMS --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" \
+              dist/*.deb dist/*.rpm dist/*.tar.xz dist/SHA256SUMS \
+              --verify-tag \
+              --generate-notes \
+              --title "Terbian $GITHUB_REF_NAME"
+          fi

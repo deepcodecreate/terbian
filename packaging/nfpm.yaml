@@ -1,0 +1,67 @@
+name: terbian
+arch: ${PKG_ARCH}
+platform: linux
+version: ${PKG_VERSION}
+release: ${PKG_BUILD}
+section: utils
+priority: optional
+maintainer: deepcodecreate <deepcodecreate@users.noreply.github.com>
+vendor: deepcodecreate
+homepage: https://github.com/deepcodecreate/terbian
+license: GPL-3.0-or-later
+description: |
+  Terbian is a fast, sharp Linux terminal built with Flutter and a native PTY
+  core. It provides tabbed shell sessions, distro-aware quick commands, custom
+  terminal themes, fonts, cursors and backgrounds.
+
+contents:
+  - src: ${BUNDLE_DIR}
+    dst: /usr/lib/terbian
+  - src: ${PACKAGING_DIR}/terbian.sh
+    dst: /usr/bin/terbian
+    file_info:
+      mode: 0755
+  - src: ${PACKAGING_DIR}/com.terbian.terbian.desktop
+    dst: /usr/share/applications/com.terbian.terbian.desktop
+    file_info:
+      mode: 0644
+  - src: ${PACKAGING_DIR}/com.terbian.terbian.metainfo.xml
+    dst: /usr/share/metainfo/com.terbian.terbian.metainfo.xml
+    file_info:
+      mode: 0644
+  - src: ${PACKAGING_DIR}/copyright
+    dst: /usr/share/doc/terbian/copyright
+    file_info:
+      mode: 0644
+  - src: ${LICENSE_FILE}
+    dst: /usr/share/licenses/terbian/LICENSE
+    file_info:
+      mode: 0644
+  - src: ${PACKAGING_DIR}/icons/terbian_16.png
+    dst: /usr/share/icons/hicolor/16x16/apps/com.terbian.terbian.png
+  - src: ${PACKAGING_DIR}/icons/terbian_32.png
+    dst: /usr/share/icons/hicolor/32x32/apps/com.terbian.terbian.png
+  - src: ${PACKAGING_DIR}/icons/terbian_48.png
+    dst: /usr/share/icons/hicolor/48x48/apps/com.terbian.terbian.png
+  - src: ${PACKAGING_DIR}/icons/terbian_64.png
+    dst: /usr/share/icons/hicolor/64x64/apps/com.terbian.terbian.png
+  - src: ${PACKAGING_DIR}/icons/terbian_128.png
+    dst: /usr/share/icons/hicolor/128x128/apps/com.terbian.terbian.png
+  - src: ${PACKAGING_DIR}/icons/terbian_256.png
+    dst: /usr/share/icons/hicolor/256x256/apps/com.terbian.terbian.png
+  - src: ${PACKAGING_DIR}/icons/terbian_512.png
+    dst: /usr/share/icons/hicolor/512x512/apps/com.terbian.terbian.png
+
+scripts:
+  postinstall: ${PACKAGING_DIR}/scripts/postinstall.sh
+  postremove: ${PACKAGING_DIR}/scripts/postremove.sh
+
+overrides:
+  deb:
+    depends:
+      - libgtk-3-0 | libgtk-3-0t64
+      - libglib2.0-0 | libglib2.0-0t64
+  rpm:
+    depends:
+      - gtk3
+      - glib2

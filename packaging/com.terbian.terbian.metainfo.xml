@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.terbian.terbian</id>
+  <name>Terbian</name>
+  <summary>A fast, sharp Linux terminal</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <developer id="com.deepcodecreate">
+    <name>deepcodecreate</name>
+  </developer>
+  <url type="homepage">https://github.com/deepcodecreate/terbian</url>
+  <url type="bugtracker">https://github.com/deepcodecreate/terbian/issues</url>
+  <description>
+    <p>
+      Terbian is a desktop terminal built with Flutter and a native PTY core.
+      It offers flat terminal-style chrome, multiple tabs, split-free workspace,
+      distro-aware quick commands, backgrounds, watermark emblems and a wide
+      range of color themes.
+    </p>
+    <ul>
+      <li>Native PTY sessions with shell detection and fallback</li>
+      <li>Tabs, quick commands and keyboard-driven navigation</li>
+      <li>Custom terminal themes, fonts, cursors and backgrounds</li>
+      <li>Extra keys bar and visual bell</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">com.terbian.terbian.desktop</launchable>
+  <provides>
+    <binary>terbian</binary>
+  </provides>
+  <categories>
+    <category>System</category>
+    <category>TerminalEmulator</category>
+  </categories>
+  <keywords>
+    <keyword>terminal</keyword>
+    <keyword>shell</keyword>
+    <keyword>console</keyword>
+    <keyword>command</keyword>
+  </keywords>
+  <releases>
+    <release version="1.0.0" date="2026-12-14"/>
+  </releases>
+  <content_rating type="oars-1.1"/>
+</component>

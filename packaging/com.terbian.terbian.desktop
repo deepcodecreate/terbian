@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Terbian
+GenericName=Terminal Emulator
+Comment=A fast, sharp Linux terminal
+Exec=terbian %U
+Icon=com.terbian.terbian
+Terminal=false
+Categories=System;TerminalEmulator;
+Keywords=terminal;shell;console;command;prompt;
+StartupNotify=true
+StartupWMClass=com.terbian.terbian
+Actions=NewTab;
+
+[Desktop Action NewTab]
+Name=New terminal
+Exec=terbian
